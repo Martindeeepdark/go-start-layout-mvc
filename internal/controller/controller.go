@@ -16,7 +16,7 @@ type Controller struct {
 // New creates a new controller instance
 func New(svc *service.Service) *Controller {
 	return &Controller{
-		User: NewUserController(svc),
+		User: NewUserController(svc.User),
 	}
 }
 

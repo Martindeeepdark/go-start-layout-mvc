@@ -9,3 +9,8 @@ curl -H 'Content-Type: application/json' -d '{"username":"alex","email":"alex@ex
 ```
 
 The default in-memory store resets on exit. See cmd/server for explicit wiring and tests. To use MySQL or PostgreSQL, copy config.yaml.example to config.yaml, configure a development database and run `go run ./cmd/server -config config.yaml -migrate` once. Start with `go run ./cmd/server -config config.yaml`. The container expects /app/config.yaml. Add authentication and authorization before exposing this demo publicly.
+
+
+## Extending the example
+
+Define API types in `internal/dto`. UserController receives UserService directly. The service maps storage models to explicit responses. Patches preserve omitted fields and accept an explicit zero status. Run `go test -race ./...` to exercise concurrent changes to the same record.

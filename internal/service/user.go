@@ -3,10 +3,10 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"gorm.io/gorm"
 
+	"go-start-layout-mvc/internal/dto"
 	"go-start-layout-mvc/internal/model"
 	"go-start-layout-mvc/internal/repository"
 )
@@ -24,70 +24,61 @@ func NewUserService(repo repository.UserRepository) *UserService {
 	return &UserService{repo: repo}
 }
 
-func (s *UserService) Create(ctx context.Context, user *model.User) error {
-	existing, err := s.repo.FindByUsername(ctx, user.Username)
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return err
-	}
-	if err == nil && existing != nil {
-		return ErrUserExists
-	}
-	if err := s.repo.Create(ctx, user); err != nil {
-		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return ErrUserExists
-		}
-		return fmt.Errorf("创建用户失败: %w", err)
-	}
-	return nil
+func userResponse(u *model.User) *dto.UserResponse {
+	return &dto.UserResponse{ID: u.ID, Username: u.Username, Email: u.Email, Status: u.Status, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt}
 }
 
-func (s *UserService) GetByID(ctx context.Context, id uint) (*model.User, error) {
-	user, err := s.repo.FindByID(ctx, id)
+func (s *UserService) Create(ctx context.Context, req *dto.CreateUserRequest) (*dto.UserResponse, error) {
+	u := &model.User{Username: req.Username, Email: req.Email, Status: model.UserActive}
+	if err := s.repo.Create(ctx, u); err != nil {
+		return nil, userError(err)
+	}
+	return userResponse(u), nil
+}
+
+func (s *UserService) Get(ctx context.Context, req *dto.UserIDRequest) (*dto.UserResponse, error) {
+	u, err := s.repo.FindByID(ctx, req.ID)
 	if err != nil {
-		return nil, userLookupError(err)
+		return nil, userError(err)
 	}
-	return user, nil
+	return userResponse(u), nil
 }
 
-func (s *UserService) GetByUsername(ctx context.Context, username string) (*model.User, error) {
-	user, err := s.repo.FindByUsername(ctx, username)
+func (s *UserService) Update(ctx context.Context, req *dto.UpdateUserRequest) (*dto.UserResponse, error) {
+	u, err := s.repo.Patch(ctx, req.ID, repository.UserPatch{Username: req.Username, Email: req.Email, Status: req.Status})
 	if err != nil {
-		return nil, userLookupError(err)
+		return nil, userError(err)
 	}
-	return user, nil
-}
-
-func (s *UserService) Update(ctx context.Context, user *model.User) error {
-	if _, err := s.repo.FindByID(ctx, user.ID); err != nil {
-		return userLookupError(err)
-	}
-	if err := s.repo.Update(ctx, user); err != nil {
-		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return ErrUserExists
-		}
-		return fmt.Errorf("更新用户失败: %w", err)
-	}
-	return nil
+	return userResponse(u), nil
 }
 
 func (s *UserService) Delete(ctx context.Context, id uint) error {
-	if _, err := s.repo.FindByID(ctx, id); err != nil {
-		return userLookupError(err)
-	}
-	if err := s.repo.Delete(ctx, id); err != nil {
-		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return ErrUserExists
-		}
-		return fmt.Errorf("删除用户失败: %w", err)
-	}
-	return nil
+	return userError(s.repo.Delete(ctx, id))
 }
 
-func (s *UserService) List(ctx context.Context, page, pageSize int) ([]*model.User, int64, error) {
-	return s.repo.List(ctx, page, pageSize)
+func (s *UserService) List(ctx context.Context, req *dto.ListUsersRequest) (*dto.ListUsersResponse, error) {
+	page, size := req.Page, req.PageSize
+	if page <= 0 {
+		page = 1
+	}
+	if size <= 0 {
+		size = 20
+	}
+	users, total, err := s.repo.List(ctx, page, size)
+	if err != nil {
+		return nil, err
+	}
+	result := &dto.ListUsersResponse{List: make([]dto.UserResponse, 0, len(users)), Total: total, Page: page, PageSize: size}
+	for _, u := range users {
+		result.List = append(result.List, *userResponse(u))
+	}
+	return result, nil
 }
 
-func userLookupError(err error) error {
+func userError(err error) error {
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return ErrUserExists
+	}
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrUserNotFound
 	}
