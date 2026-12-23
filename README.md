@@ -24,7 +24,9 @@ curl -H 'Content-Type: application/json' -d '{"id":1}' http://127.0.0.1:8080/api
 
 ## 修改示例
 
-在 internal/controller 注册路由和校验请求，internal/service 处理业务，internal/repository 提供内存和 GORM 实现，internal/model 定义模型。业务接口均使用 POST，在 /api/v1/users 下提供 create、detail、list、update、delete。运行 `go test -race ./...` 验证完整流程。示例没有身份认证，接入公网前请补齐认证和授权。
+在 `internal/dto` 中定义请求与响应。`UserController` 直接接收 `UserService`，负责绑定参数和统一响应。Service 负责业务逻辑、分页默认值和响应字段映射。Repository 在同一事务内按字段更新并读取结果，内存实现使用同一把锁。省略 status 会保留原值，显式传入 0 会禁用用户。
+
+业务接口均使用 POST，在 /api/v1/users 下提供 create、detail、list、update、delete。运行 `go test -race ./...` 验证完整流程。示例没有身份认证，接入公网前请补齐认证和授权。
 
 ## 可选数据库
 

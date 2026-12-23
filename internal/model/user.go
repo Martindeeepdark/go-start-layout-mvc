@@ -6,6 +6,11 @@ import (
 	"gorm.io/gorm"
 )
 
+const (
+	UserDisabled = 0
+	UserActive   = 1
+)
+
 // User represents a user model
 type User struct {
 	ID        uint           `gorm:"primarykey" json:"id"`
