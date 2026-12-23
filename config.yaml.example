@@ -1,0 +1,10 @@
+driver: mysql
+host: 127.0.0.1
+port: 3306
+database: shop
+username: app
+password: ""
+charset: utf8mb4
+# PostgreSQL defaults to sslmode: verify-full
+max_idle_conns: 5
+max_open_conns: 20
